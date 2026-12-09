@@ -120,15 +120,15 @@ it('refuses to confirm the automatic pseudo-provider', function () {
 
 it('patches a draft with the same payload', function () {
     $captured = [];
-    $response = kgRequest(UpdateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities(), kgJson(['data' => ['id' => 98765]])], [
+    $response = kgRequest(UpdateShipmentRequest::class, [kgIstanbulCities(), kgJson(['data' => ['id' => 98765]])], [
         'shipmentId' => '98765',
         'warehouseId' => 150008,
         'shipTo' => new Address(name: 'Ayşe Yılmaz', street1: 'Örnek Mah. 5. Sok. No:3', city: 'İstanbul', district: 'Üsküdar', phone: '05321234567'),
         'packages' => [new Package(weight: 1.0)],
     ], $captured)->send();
 
-    expect($captured[2]->getMethod())->toBe('PATCH')
-        ->and((string) $captured[2]->getUri())->toBe('https://app.kargonomi.com.tr/api/v1/shipments/98765')
-        ->and(kgBody($captured[2])['shipment']['buyer_city_id'])->toBe(402)
+    expect($captured[1]->getMethod())->toBe('PATCH')
+        ->and((string) $captured[1]->getUri())->toBe('https://app.kargonomi.com.tr/api/v1/shipments/98765')
+        ->and(kgBody($captured[1])['shipment']['buyer_city_id'])->toBe(402)
         ->and($response->isSuccessful())->toBeTrue();
 });

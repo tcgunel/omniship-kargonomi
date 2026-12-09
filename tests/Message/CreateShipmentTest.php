@@ -54,22 +54,10 @@ function kgShipmentParams(array $extra = []): array
  */
 function kgCreate(array $responses, array $params, array &$captured = []): CreateShipmentResponse
 {
-    // The warehouse list is always read first, for the sender's tax number;
-    // with a configured warehouse that call is left out of $captured.
-    $configured = (int) ($params['warehouseId'] ?? 0) > 0 && !($params['cashOnDelivery'] ?? false);
-
-    if ($configured) {
-        array_unshift($responses, kgWarehouses());
-    }
-
     $request = kgRequest(CreateShipmentRequest::class, $responses, $params, $captured);
 
     /** @var CreateShipmentResponse $response */
     $response = $request->send();
-
-    if ($configured && $captured !== [] && str_ends_with((string) $captured[0]->getUri(), '/warehouses')) {
-        array_shift($captured);
-    }
 
     return $response;
 }
@@ -152,7 +140,7 @@ it('sends the normalised shipment payload', function () {
 });
 
 it('includes the buyer e-mail when present and prefers referenceId for barcodes', function () {
-    $request = kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities()], kgShipmentParams([
+    $request = kgRequest(CreateShipmentRequest::class, [kgIstanbulCities()], kgShipmentParams([
         'referenceId' => 'OMN-77',
     ]));
 
@@ -197,18 +185,18 @@ it('caches the district list per province for a day', function () {
     $first = [];
     $second = [];
 
-    kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities()], kgShipmentParams(['cache' => $cache]), $first)
+    kgRequest(CreateShipmentRequest::class, [kgIstanbulCities()], kgShipmentParams(['cache' => $cache]), $first)
         ->getData();
-    kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgJson([], 500)], kgShipmentParams(['cache' => $cache]), $second)
+    kgRequest(CreateShipmentRequest::class, [kgJson([], 500)], kgShipmentParams(['cache' => $cache]), $second)
         ->getData();
 
-    expect($first)->toHaveCount(2)
-        ->and($second)->toHaveCount(1)
+    expect($first)->toHaveCount(1)
+        ->and($second)->toHaveCount(0)
         ->and($cache->get('omniship_kargonomi_cities_34'))->toBeArray();
 });
 
 it('falls back to Merkez for central districts', function () {
-    $request = kgRequest(CreateShipmentRequest::class, [kgWarehouses(), 
+    $request = kgRequest(CreateShipmentRequest::class, [
         kgJson(['data' => [['id' => 700, 'state_id' => 14, 'name' => 'Merkez'], ['id' => 701, 'state_id' => 14, 'name' => 'Mudurnu']]]),
     ], kgShipmentParams([
         'shipTo' => new Address(name: 'Ali Veli', street1: 'Cumhuriyet Cad. No:1', city: 'Bolu', district: 'Bolu Merkez', phone: '5321234567'),
@@ -401,27 +389,4 @@ it('requires a token and a recipient', function () {
     $request = kgRequest(CreateShipmentRequest::class, [], ['token' => '', 'shipTo' => null]);
 
     expect(fn () => $request->getData())->toThrow(InvalidRequestException::class);
-});
-
-it('sends a fallback sender tax number when the warehouse has a 10-digit VKN', function () {
-    $request = kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities()], kgShipmentParams([
-        'warehouseId' => 150007,
-    ]));
-
-    expect($request->getData()['shipment']['sender_tax_number'])->toBe('11111111111');
-});
-
-it('leaves an 11-digit warehouse tax number to Kargonomi', function () {
-    $request = kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities()], kgShipmentParams());
-
-    expect($request->getData()['shipment'])->not->toHaveKey('sender_tax_number');
-});
-
-it('takes the configured fallback tax number', function () {
-    $request = kgRequest(CreateShipmentRequest::class, [kgWarehouses(), kgIstanbulCities()], kgShipmentParams([
-        'warehouseId' => 150007,
-        'senderTaxNumber' => '22222222222',
-    ]));
-
-    expect($request->getData()['shipment']['sender_tax_number'])->toBe('22222222222');
 });

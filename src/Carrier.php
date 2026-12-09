@@ -51,7 +51,6 @@ class Carrier extends AbstractHttpCarrier
             'token' => '',
             // Sender warehouse id; 0 = the account's main warehouse.
             'warehouseId' => 0,
-            'senderTaxNumber' => '11111111111',
             // Provider to book; -1 = the cheapest priced offer.
             'shippingProviderId' => -1,
             // No sandbox exists; kept for interface compatibility only.
