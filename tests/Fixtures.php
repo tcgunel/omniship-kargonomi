@@ -41,6 +41,7 @@ function kgWarehouses(): array
             'state' => 'İstanbul',
             'city' => 'Esenyurt',
             'address' => 'Sanayi Mah. 1. Cad. No:5',
+            'tax_number' => '1234567890',
         ],
         [
             'id' => 150008,
@@ -51,6 +52,7 @@ function kgWarehouses(): array
             'state' => 'Bursa',
             'city' => 'Kestel',
             'address' => 'Ahmet Vefik Paşa Mah. No:10',
+            'tax_number' => '12345678901',
         ],
     ]]);
 }

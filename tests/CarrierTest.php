@@ -47,6 +47,7 @@ it('exposes sensible defaults', function () {
     expect($defaults)->toBe([
         'token' => '',
         'warehouseId' => 0,
+        'senderTaxNumber' => '11111111111',
         'shippingProviderId' => -1,
         'testMode' => false,
         'cache' => null,

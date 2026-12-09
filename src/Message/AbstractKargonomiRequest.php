@@ -45,6 +45,22 @@ abstract class AbstractKargonomiRequest extends AbstractHttpRequest
     }
 
     /**
+     * Sent as the sender's tax number when the warehouse's has fewer than the
+     * 11 characters Kargonomi demands (a company's 10-digit VKN).
+     */
+    public function getSenderTaxNumber(): string
+    {
+        $value = trim((string) ($this->getParameter('senderTaxNumber') ?? ''));
+
+        return $value !== '' ? $value : '11111111111';
+    }
+
+    public function setSenderTaxNumber(string $senderTaxNumber): static
+    {
+        return $this->setParameter('senderTaxNumber', $senderTaxNumber);
+    }
+
+    /**
      * Sender warehouse; 0 means "look up the main one".
      */
     public function getWarehouseId(): int

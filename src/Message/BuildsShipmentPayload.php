@@ -81,7 +81,7 @@ trait BuildsShipmentPayload
             throw new InvalidRequestException('The shipTo parameter must be an Omniship address');
         }
 
-        $warehouseId = $this->resolveWarehouseId();
+        [$warehouseId, $warehouseTaxNumber] = $this->resolveWarehouse();
 
         $provinceInput = $shipTo->city ?? $shipTo->state;
         $stateId = Provinces::plateFor($shipTo->city) ?? Provinces::plateFor($shipTo->state);
@@ -101,10 +101,15 @@ trait BuildsShipmentPayload
             ));
         }
 
-        $shipment = [
-            'warehouse_id' => $warehouseId,
-            'buyer_name' => Buyer::name($shipTo->name ?? $shipTo->company),
-        ];
+        $shipment = ['warehouse_id' => $warehouseId];
+
+        // Kargonomi requires an 11-character sender tax number, so a company
+        // warehouse with a 10-digit VKN is refused; send the fallback then.
+        if (strlen((string) preg_replace('/\D+/', '', (string) $warehouseTaxNumber)) < 11) {
+            $shipment['sender_tax_number'] = $this->getSenderTaxNumber();
+        }
+
+        $shipment['buyer_name'] = Buyer::name($shipTo->name ?? $shipTo->company);
 
         $email = trim((string) $shipTo->email);
 
@@ -129,14 +134,12 @@ trait BuildsShipmentPayload
 
     /**
      * The configured warehouse, else the account's `is_main` one, else the
-     * first one listed.
+     * first one listed, with its tax number.
+     *
+     * @return array{0: int, 1: string|null}
      */
-    private function resolveWarehouseId(): int
+    private function resolveWarehouse(): array
     {
-        if ($this->getWarehouseId() > 0) {
-            return $this->getWarehouseId();
-        }
-
         $result = $this->requireJson($this->call('GET', 'warehouses'));
 
         if (!self::isOk($result)) {
@@ -148,7 +151,8 @@ trait BuildsShipmentPayload
             );
         }
 
-        $warehouseId = GetWarehousesResponse::pickMainId(Envelope::list($result['body']));
+        $warehouses = Envelope::list($result['body']);
+        $warehouseId = $this->getWarehouseId() > 0 ? $this->getWarehouseId() : GetWarehousesResponse::pickMainId($warehouses);
 
         if ($warehouseId === null) {
             throw new KargonomiException(
@@ -156,6 +160,14 @@ trait BuildsShipmentPayload
             );
         }
 
-        return $warehouseId;
+        $taxNumber = null;
+
+        foreach ($warehouses as $warehouse) {
+            if ((int) ($warehouse['id'] ?? 0) === $warehouseId) {
+                $taxNumber = is_scalar($warehouse['tax_number'] ?? null) ? (string) $warehouse['tax_number'] : null;
+            }
+        }
+
+        return [$warehouseId, $taxNumber];
     }
 }
